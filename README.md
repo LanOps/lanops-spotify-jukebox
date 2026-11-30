@@ -29,6 +29,7 @@ Written in GO using the https://github.com/zmb3/spotify package. Refer to the po
     - https://developer.spotify.com/documentation/web-api/concepts/apps 
 - ```cp service/.env.example service/.env``` and fill it in
     - Fallback Playlist can be any playlist. Use the full URI. If you wish to add queued songs to the playlist make sure the account being used has the sufficient permissions to the playlist.
+    - The two `BANNED_TERMS_*` file variables are optional. Leave a path empty to skip that list; a missing file logs a warning and the service still starts.
 
 #### Install Dependencies
 
@@ -75,8 +76,8 @@ Entry Point:
 | `API_ADMIN_PASSWORD`                | Password for the API admin account.                              |
 | `API_ADMIN_USERNAME`                | Username for the API admin account.                              |
 | `API_PORT`                          | Port the API server listens on.                                  |
-| `BANNED_TERMS_TRACKS_FILE_LOCATION` | Path to the file containing banned track names.                  |
-| `BANNED_TERMS_WORDS_FILE_LOCATION`  | Path to the file containing banned words.                        |
+| `BANNED_TERMS_TRACKS_FILE_LOCATION` | Path to the file containing banned track names. Optional; empty disables the list. |
+| `BANNED_TERMS_WORDS_FILE_LOCATION`  | Path to the file containing banned words. Optional; empty disables the list.       |
 
 ### Docker
 

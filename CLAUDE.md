@@ -28,7 +28,7 @@ go vet ./...
 go test ./...                   # no tests exist yet, but this is the command
 ```
 
-The binary requires **all** env vars in `.env.example` to be set — `config.Load()` calls `log.Fatal` on any missing var, including `BANNED_TERMS_TRACKS_FILE_LOCATION` / `BANNED_TERMS_WORDS_FILE_LOCATION` (defaults point at `../resources/banned-terms/*.txt` relative to `service/`).
+The binary requires **all** env vars in `.env.example` to be set except `BANNED_TERMS_TRACKS_FILE_LOCATION` / `BANNED_TERMS_WORDS_FILE_LOCATION`, which are optional (an empty path skips that list). `config.Load()` calls `log.Fatal` on any other missing var. The banned-terms defaults point at `../resources/banned-terms/*.txt` relative to `service/`; if a configured file is missing the service logs a warning and keeps running.
 
 ### UI (Nuxt 3)
 

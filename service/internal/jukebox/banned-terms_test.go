@@ -1,7 +1,11 @@
 package jukebox
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
+
+	"lanops/spotify-jukebox/internal/config"
 
 	"github.com/zmb3/spotify/v2"
 	"gorm.io/driver/sqlite"
@@ -128,5 +132,85 @@ func TestDoesBannedTermExist(t *testing.T) {
 	}
 	if exists {
 		t.Fatal("expected unknown term to be reported as missing")
+	}
+}
+
+func TestLoadBannedTermsFromFile_EmptyLocationsSkips(t *testing.T) {
+	c := &Client{db: newTestDB(t)}
+	if err := c.LoadBannedTermsFromFile(); err != nil {
+		t.Fatalf("empty locations must not error, got %v", err)
+	}
+	var count int64
+	if err := c.db.Model(BannedTerm{}).Count(&count).Error; err != nil {
+		t.Fatal(err)
+	}
+	if count != 0 {
+		t.Fatalf("expected no banned terms, got %d", count)
+	}
+}
+
+func TestLoadBannedTermsFromFile_MissingFileStillLoadsOtherList(t *testing.T) {
+	dir := t.TempDir()
+	wordsPath := filepath.Join(dir, "words.txt")
+	if err := os.WriteFile(wordsPath, []byte("forbidden\nother\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	c := &Client{
+		db: newTestDB(t),
+		cfg: config.Config{BannedTerms: config.BannedTerms{
+			TracksFileLocation: filepath.Join(dir, "missing-tracks.txt"),
+			WordsFileLocation:  wordsPath,
+		}},
+	}
+
+	if err := c.LoadBannedTermsFromFile(); err == nil {
+		t.Fatal("expected an error for the missing tracks file")
+	}
+
+	var count int64
+	if err := c.db.Model(BannedTerm{}).Where("type = ?", "word").Count(&count).Error; err != nil {
+		t.Fatal(err)
+	}
+	if count != 2 {
+		t.Fatalf("words list should still load when the tracks file is missing, got %d word terms", count)
+	}
+}
+
+func TestLoadBannedTermsFromFile_LoadsBothLists(t *testing.T) {
+	dir := t.TempDir()
+	tracksPath := filepath.Join(dir, "tracks.txt")
+	wordsPath := filepath.Join(dir, "words.txt")
+	if err := os.WriteFile(tracksPath, []byte("track-id-1\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(wordsPath, []byte("FORBIDDEN\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	c := &Client{
+		db: newTestDB(t),
+		cfg: config.Config{BannedTerms: config.BannedTerms{
+			TracksFileLocation: tracksPath,
+			WordsFileLocation:  wordsPath,
+		}},
+	}
+
+	if err := c.LoadBannedTermsFromFile(); err != nil {
+		t.Fatalf("expected both lists to load, got %v", err)
+	}
+
+	var terms []BannedTerm
+	if err := c.db.Order("type").Find(&terms).Error; err != nil {
+		t.Fatal(err)
+	}
+	if len(terms) != 2 {
+		t.Fatalf("expected 2 banned terms, got %d (%+v)", len(terms), terms)
+	}
+	if terms[0].Type != "track" || terms[0].Value != "track-id-1" {
+		t.Fatalf("unexpected track term: %+v", terms[0])
+	}
+	if terms[1].Type != "word" || terms[1].Value != "forbidden" {
+		t.Fatalf("word terms should be lowercased: %+v", terms[1])
 	}
 }

@@ -17,15 +17,9 @@ func Load() Config {
 		log.Fatal("❌ DB_PATH not set in environment")
 	}
 
-	// BANNED TERMS
+	// BANNED TERMS (optional: an empty path disables that list)
 	bannedTermsTracksFileLocation := os.Getenv("BANNED_TERMS_TRACKS_FILE_LOCATION")
-	if bannedTermsTracksFileLocation == "" {
-		log.Fatal("❌ BANNED_TERMS_TRACKS_FILE_LOCATION not set in environment")
-	}
 	bannedTermsWordsFileLocation := os.Getenv("BANNED_TERMS_WORDS_FILE_LOCATION")
-	if bannedTermsWordsFileLocation == "" {
-		log.Fatal("❌ BANNED_TERMS_WORDS_FILE_LOCATION not set in environment")
-	}
 
 	// Votes
 	voteCountToSkip := os.Getenv("VOTE_COUNT_TO_SKIP")
