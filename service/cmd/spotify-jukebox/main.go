@@ -56,7 +56,7 @@ func main() {
 
 	logger.Info().Msg("Loading Banned Terms from file")
 	if err = jukeboxClient.LoadBannedTermsFromFile(); err != nil {
-		logger.Fatal().Err(err).Msg("Could not load Banned Terms from file")
+		logger.Warn().Err(err).Msg("Could not load all banned terms; continuing with the lists that loaded")
 	}
 
 	logger.Info().Msg("Starting Spotify Jukebox API")

@@ -17,53 +17,51 @@ type BannedTerm struct {
 	Value string
 }
 
+// LoadBannedTermsFromFile imports the optional banned-term lists into the DB.
+// An empty file location skips that list. Failures are returned but do not stop
+// the other list from loading, so callers can log them and keep starting up.
 func (c *Client) LoadBannedTermsFromFile() error {
-	bannedTracksFile, err := os.Open(c.cfg.BannedTerms.TracksFileLocation)
-	if err != nil {
-		return err
+	var errs []error
+	if err := c.loadBannedTermsFile(c.cfg.BannedTerms.TracksFileLocation, "track"); err != nil {
+		errs = append(errs, err)
 	}
-	defer bannedTracksFile.Close()
+	if err := c.loadBannedTermsFile(c.cfg.BannedTerms.WordsFileLocation, "word"); err != nil {
+		errs = append(errs, err)
+	}
+	return errors.Join(errs...)
+}
 
-	scannerBannedTracks := bufio.NewScanner(bannedTracksFile)
-	for scannerBannedTracks.Scan() {
-		isBanned, err := c.doesBannedTermExist(scannerBannedTracks.Text())
+func (c *Client) loadBannedTermsFile(location string, termType string) error {
+	if location == "" {
+		return nil
+	}
+
+	file, err := os.Open(location)
+	if err != nil {
+		return fmt.Errorf("open banned terms file %q: %w", location, err)
+	}
+	defer file.Close()
+
+	scanner := bufio.NewScanner(file)
+	for scanner.Scan() {
+		value := scanner.Text()
+		if termType == "word" {
+			value = strings.ToLower(value)
+		}
+		isBanned, err := c.doesBannedTermExist(value)
 		if err != nil {
 			return err
 		}
 		if !isBanned {
-			_, err := c.CreateBannedTerm(BannedTerm{Type: "track", Value: scannerBannedTracks.Text()})
+			_, err := c.CreateBannedTerm(BannedTerm{Type: termType, Value: value})
 			if err != nil {
 				return err
 			}
 		}
 	}
 
-	if err := scannerBannedTracks.Err(); err != nil {
-		return err
-	}
-
-	bannedWordsFile, err := os.Open(c.cfg.BannedTerms.WordsFileLocation)
-	if err != nil {
-		return err
-	}
-	defer bannedWordsFile.Close()
-
-	scannerBannedWords := bufio.NewScanner(bannedWordsFile)
-	for scannerBannedWords.Scan() {
-		isBanned, err := c.doesBannedTermExist(scannerBannedWords.Text())
-		if err != nil {
-			return err
-		}
-		if !isBanned {
-			_, err := c.CreateBannedTerm(BannedTerm{Type: "word", Value: strings.ToLower(scannerBannedWords.Text())})
-			if err != nil {
-				return err
-			}
-		}
-	}
-
-	if err := scannerBannedWords.Err(); err != nil {
-		return err
+	if err := scanner.Err(); err != nil {
+		return fmt.Errorf("read banned terms file %q: %w", location, err)
 	}
 	return nil
 }
